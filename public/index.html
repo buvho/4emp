@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aila Festas - Sistema de Gestão</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <h1>🎉 Aila Festas</h1>
+            <ul>
+                <li><a href="/" class="active">Início</a></li>
+                <li><a href="/kits">Kits</a></li>
+                <li><a href="/agendamentos">Agendamentos</a></li>
+                <li><a href="/relatorios">Relatórios</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h2>Bem-vindo ao Sistema de Gestão</h2>
+            <p>Gerencie kits, agendamentos e relatórios do negócio de festas</p>
+        </section>
+
+        <div class="dashboard-cards">
+            <div class="card">
+                <h3>📦 Catálogo de Kits</h3>
+                <p>Gerencie todos os kits de festa disponíveis</p>
+                <a href="/kits" class="btn">Acessar Kits</a>
+            </div>
+            
+            <div class="card">
+                <h3>📅 Agenda de Eventos</h3>
+                <p>Controle agendamentos e datas</p>
+                <a href="/agendamentos" class="btn">Ver Agenda</a>
+            </div>
+            
+            <div class="card">
+                <h3>📊 Relatórios</h3>
+                <p>Analise desempenho e finanças</p>
+                <a href="/relatorios" class="btn">Ver Relatórios</a>
+            </div>
+        </div>
+
+        <section class="quick-stats">
+            <h3>Resumo Rápido</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h4>Kits Cadastrados</h4>
+                    <span id="total-kits">0</span>
+                </div>
+                <div class="stat-card">
+                    <h4>Agendamentos</h4>
+                    <span id="total-agendamentos">0</span>
+                </div>
+                <div class="stat-card">
+                    <h4>Este Mês</h4>
+                    <span id="agendamentos-mes">0</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2024 Aila Festas - Sistema de Gestão</p>
+    </footer>
+
+    <script>
+        async function carregarEstatisticas() {
+            try {
+                const [kitsRes, agendamentosRes] = await Promise.all([
+                    fetch('/api/kits'),
+                    fetch('/api/agendamentos')
+                ]);
+                
+                const kits = await kitsRes.json();
+                const agendamentos = await agendamentosRes.json();
+                
+                document.getElementById('total-kits').textContent = kits.length;
+                document.getElementById('total-agendamentos').textContent = agendamentos.length;
+                
+                const mesAtual = new Date().toISOString().slice(0, 7);
+                const agendamentosMes = agendamentos.filter(a => a.data_evento.startsWith(mesAtual));
+                document.getElementById('agendamentos-mes').textContent = agendamentosMes.length;
+                
+            } catch (error) {
+                console.error('Erro ao carregar estatísticas:', error);
+            }
+        }
+        
+        carregarEstatisticas();
+    </script>
+</body>
+</html>

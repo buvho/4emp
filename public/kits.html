@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kits - Aila Festas</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <h1>🎉 Aila Festas</h1>
+            <ul>
+                <li><a href="/">Início</a></li>
+                <li><a href="/kits" class="active">Kits</a></li>
+                <li><a href="/agendamentos">Agendamentos</a></li>
+                <li><a href="/relatorios">Relatórios</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <h2>Catálogo de Kits</h2>
+        
+        <div class="form-container">
+            <h3 id="form-title">Adicionar Novo Kit</h3>
+            <form id="form-kit">
+                <input type="hidden" id="kit-id" name="id">
+                <div class="form-group">
+                    <input type="text" id="kit-nome" name="nome" placeholder="Nome do Kit" required>
+                </div>
+                <div class="form-group">
+                    <select id="kit-categoria" name="categoria" required>
+                        <option value="">Selecione a categoria</option>
+                        <option value="pegue-monte">Pegue e Monte</option>
+                        <option value="mesa-pronta">Mesa Pronta</option>
+                        <option value="festa-media">Festa Média</option>
+                        <option value="evento-grande">Evento Grande</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <input type="text" id="kit-tema" name="tema" placeholder="Tema (ex: Super Heróis, Romântico)" required>
+                </div>
+                <div class="form-group">
+                    <textarea id="kit-descricao" name="descricao" placeholder="Descrição do kit"></textarea>
+                </div>
+                <div class="form-group">
+                    <input type="number" id="kit-preco" name="preco" placeholder="Preço R$" step="0.01" min="0" required>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="kit-disponivel" name="disponivel" checked>
+                        Kit Disponível
+                    </label>
+                </div>
+                <div class="form-buttons">
+                    <button type="submit" class="btn btn-primary" id="submit-button">Adicionar Kit</button>
+                    <button type="button" class="btn btn-secondary" id="cancel-edit" style="display: none;">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="list-container">
+            <h3>Kits Cadastrados</h3>
+            <div id="lista-kits" class="kits-grid">
+            </div>
+        </div>
+    </main>
+
+    <div id="modal-confirm" class="modal">
+        <div class="modal-content">
+            <h3>Confirmar Exclusão</h3>
+            <p id="modal-message">Tem certeza que deseja excluir este kit?</p>
+            <div class="modal-buttons">
+                <button id="confirm-delete" class="btn btn-danger">Sim, Excluir</button>
+                <button id="cancel-delete" class="btn btn-secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let kitsDisponiveis = [];
+        let kitEditando = null;
+        let kitParaExcluir = null;
+
+        async function carregarKits() {
+            try {
+                console.log('Carregando kits...');
+                const response = await fetch('/api/kits');
+                
+                if (!response.ok) {
+                    throw new Error(`Erro HTTP: ${response.status}`);
+                }
+                
+                kitsDisponiveis = await response.json();
+                console.log('Kits carregados:', kitsDisponiveis);
+                exibirKits(kitsDisponiveis);
+            } catch (error) {
+                console.error('Erro ao carregar kits:', error);
+                alert('❌ Erro ao carregar kits. Verifique o console.');
+            }
+        }
+
+        function exibirKits(kits) {
+            const container = document.getElementById('lista-kits');
+            
+            if (kits.length === 0) {
+                container.innerHTML = '<p class="no-data">Nenhum kit cadastrado ainda.</p>';
+                return;
+            }
+
+            container.innerHTML = kits.map(kit => `
+                <div class="kit-card">
+                    <div class="kit-header">
+                        <h4>${kit.nome}</h4>
+                        <div class="kit-actions">
+                            <button class="btn-icon edit" onclick="editarKit(${kit.id})" title="Editar">
+                                ✏️
+                            </button>
+                            <button class="btn-icon delete" onclick="confirmarExclusao(${kit.id}, '${kit.nome.replace(/'/g, "\\'")}')" title="Excluir">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                    <p><strong>Categoria:</strong> ${formatarCategoria(kit.categoria)}</p>
+                    <p><strong>Tema:</strong> ${kit.tema}</p>
+                    <p><strong>Preço:</strong> R$ ${kit.preco}</p>
+                    <p>${kit.descricao || 'Sem descrição'}</p>
+                    <span class="status ${kit.disponivel ? 'disponivel' : 'indisponivel'}">
+                        ${kit.disponivel ? ' Disponível' : 'Indisponível'}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        function formatarCategoria(categoria) {
+            const categorias = {
+                'pegue-monte': 'Pegue e Monte',
+                'mesa-pronta': 'Mesa Pronta',
+                'festa-media': 'Festa Média',
+                'evento-grande': 'Evento Grande'
+            };
+            return categorias[categoria] || categoria;
+        }
+
+        document.getElementById('form-kit').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const data = {
+                nome: document.getElementById('kit-nome').value,
+                categoria: document.getElementById('kit-categoria').value,
+                tema: document.getElementById('kit-tema').value,
+                descricao: document.getElementById('kit-descricao').value,
+                preco: parseFloat(document.getElementById('kit-preco').value),
+                disponivel: document.getElementById('kit-disponivel').checked
+            };
+            
+            console.log('Enviando dados:', data);
+            
+            try {
+                const url = kitEditando ? `/api/kits/${kitEditando}` : '/api/kits';
+                const method = kitEditando ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `Erro HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                alert(` ${result.message}`);
+                limparFormulario();
+                carregarKits();
+                
+            } catch (error) {
+                console.error('Erro:', error);
+                alert(` Erro: ${error.message}`);
+            }
+        });
+
+        // Editar kit
+        async function editarKit(id) {
+            try {
+                console.log('Editando kit ID:', id);
+                const response = await fetch(`/api/kits/${id}`);
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `Erro HTTP: ${response.status}`);
+                }
+                
+                const kit = await response.json();
+                console.log('Kit carregado para edição:', kit);
+                
+                kitEditando = kit.id;
+                document.getElementById('form-title').textContent = 'Editar Kit';
+                document.getElementById('submit-button').textContent = 'Atualizar Kit';
+                document.getElementById('cancel-edit').style.display = 'inline-block';
+                
+                document.getElementById('kit-id').value = kit.id;
+                document.getElementById('kit-nome').value = kit.nome;
+                document.getElementById('kit-categoria').value = kit.categoria;
+                document.getElementById('kit-tema').value = kit.tema;
+                document.getElementById('kit-descricao').value = kit.descricao || '';
+                document.getElementById('kit-preco').value = kit.preco;
+                document.getElementById('kit-disponivel').checked = kit.disponivel === 1;
+                
+                document.querySelector('.form-container').scrollIntoView({ behavior: 'smooth' });
+                
+            } catch (error) {
+                console.error('Erro ao carregar kit:', error);
+                alert(`Erro ao carregar dados do kit: ${error.message}`);
+            }
+        }
+
+        document.getElementById('cancel-edit').addEventListener('click', () => {
+            limparFormulario();
+        });
+
+        function limparFormulario() {
+            kitEditando = null;
+            document.getElementById('form-kit').reset();
+            document.getElementById('form-title').textContent = 'Adicionar Novo Kit';
+            document.getElementById('submit-button').textContent = 'Adicionar Kit';
+            document.getElementById('cancel-edit').style.display = 'none';
+            document.getElementById('kit-disponivel').checked = true;
+        }
+
+        function confirmarExclusao(id, nome) {
+            kitParaExcluir = id;
+            document.getElementById('modal-message').textContent = `Tem certeza que deseja excluir o kit "${nome}"?`;
+            document.getElementById('modal-confirm').style.display = 'flex';
+        }
+
+        document.getElementById('confirm-delete').addEventListener('click', async () => {
+            if (kitParaExcluir) {
+                await excluirKit(kitParaExcluir);
+            }
+            fecharModal();
+        });
+
+        document.getElementById('cancel-delete').addEventListener('click', fecharModal);
+
+        function fecharModal() {
+            document.getElementById('modal-confirm').style.display = 'none';
+            kitParaExcluir = null;
+        }
+
+        async function excluirKit(id) {
+            try {
+                console.log('Excluindo kit ID:', id);
+                const response = await fetch(`/api/kits/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `Erro HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                alert('Kit excluído com sucesso!');
+                carregarKits();
+                
+            } catch (error) {
+                console.error('Erro:', error);
+                alert(`Erro: ${error.message}`);
+            }
+        }
+
+        window.addEventListener('click', (e) => {
+            const modal = document.getElementById('modal-confirm');
+            if (e.target === modal) {
+                fecharModal();
+            }
+        });
+
+        carregarKits();
+    </script>
+</body>
+</html>

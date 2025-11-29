@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agendamentos - Aila Festas</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <h1>🎉 Aila Festas</h1>
+            <ul>
+                <li><a href="/">Início</a></li>
+                <li><a href="/kits">Kits</a></li>
+                <li><a href="/agendamentos" class="active">Agendamentos</a></li>
+                <li><a href="/relatorios">Relatórios</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <h2>Agenda de Eventos</h2>
+        
+        <div class="form-container">
+            <h3>Novo Agendamento</h3>
+            <form id="form-agendamento">
+                <div class="form-group">
+                    <input type="text" name="cliente_nome" placeholder="Nome do Cliente" required>
+                </div>
+                <div class="form-group">
+                    <input type="tel" name="cliente_telefone" placeholder="Telefone do Cliente">
+                </div>
+                <div class="form-group">
+                    <select name="kit_id" id="select-kits" required>
+                        <option value="">Selecione o Kit</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Data do Evento:</label>
+                    <input type="date" name="data_evento" required>
+                </div>
+                <div class="form-group">
+                    <label>Data de Retirada:</label>
+                    <input type="date" name="data_retirada">
+                </div>
+                <div class="form-group">
+                    <input type="number" name="valor_total" placeholder="Valor Total R$" step="0.01" min="0" required>
+                </div>
+                <div class="form-group">
+                    <textarea name="observacoes" placeholder="Observações"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Criar Agendamento</button>
+            </form>
+        </div>
+
+        <div class="list-container">
+            <h3>Agendamentos</h3>
+            <div class="filters">
+                <select id="filter-status" onchange="filtrarAgendamentos()">
+                    <option value="">Todos os Status</option>
+                    <option value="agendado">Agendados</option>
+                    <option value="confirmado">Confirmados</option>
+                    <option value="concluido">Concluídos</option>
+                    <option value="cancelado">Cancelados</option>
+                </select>
+            </div>
+            <div id="lista-agendamentos">
+            </div>
+        </div>
+    </main>
+
+    <div id="modal-confirm" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Confirmar Ação</h3>
+            <p id="modal-message">Tem certeza que deseja realizar esta ação?</p>
+            <div class="modal-buttons">
+                <button id="confirm-action" class="btn btn-danger">Confirmar</button>
+                <button id="cancel-action" class="btn btn-secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let kitsDisponiveis = [];
+        let todosAgendamentos = [];
+        let acaoAtual = null;
+        let agendamentoParaAcao = null;
+
+        async function carregarKitsParaSelect() {
+            try {
+                const response = await fetch('/api/kits');
+                kitsDisponiveis = await response.json();
+                
+                const select = document.getElementById('select-kits');
+                select.innerHTML = '<option value="">Selecione o Kit</option>' +
+                    kitsDisponiveis.filter(kit => kit.disponivel)
+                    .map(kit => `<option value="${kit.id}">${kit.nome} - R$ ${kit.preco}</option>`)
+                    .join('');
+            } catch (error) {
+                console.error('Erro ao carregar kits:', error);
+            }
+        }
+
+        async function carregarAgendamentos() {
+            try {
+                const response = await fetch('/api/agendamentos');
+                todosAgendamentos = await response.json();
+                filtrarAgendamentos();
+            } catch (error) {
+                console.error('Erro ao carregar agendamentos:', error);
+            }
+        }
+
+        function filtrarAgendamentos() {
+            const filtroStatus = document.getElementById('filter-status').value;
+            const agendamentosFiltrados = filtroStatus 
+                ? todosAgendamentos.filter(a => a.status === filtroStatus)
+                : todosAgendamentos;
+            
+            exibirAgendamentos(agendamentosFiltrados);
+        }
+
+        function exibirAgendamentos(agendamentos) {
+            const container = document.getElementById('lista-agendamentos');
+            
+            if (agendamentos.length === 0) {
+                container.innerHTML = '<p class="no-data">Nenhum agendamento encontrado.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cliente</th>
+                            <th>Kit</th>
+                            <th>Data Evento</th>
+                            <th>Valor</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${agendamentos.map(ag => `
+                            <tr>
+                                <td>
+                                    <strong>${ag.cliente_nome}</strong><br>
+                                    <small>${ag.cliente_telefone || 'Sem telefone'}</small>
+                                </td>
+                                <td>
+                                    ${ag.kit_nome || 'N/A'}<br>
+                                    <small>${ag.kit_tema || ''}</small>
+                                </td>
+                                <td>${formatarData(ag.data_evento)}</td>
+                                <td>R$ ${ag.valor_total}</td>
+                                <td>
+                                    <span class="status ${ag.status}">${formatarStatus(ag.status)}</span>
+                                </td>
+                                <td>
+                                    <div class="action-buttons">
+                                        ${ag.status !== 'concluido' ? `
+                                            <button class="btn-small btn-success" onclick="alterarStatus(${ag.id}, 'concluido')" title="Concluir">
+                                                
+                                            </button>
+                                        ` : ''}
+                                        ${ag.status !== 'cancelado' ? `
+                                            <button class="btn-small btn-warning" onclick="alterarStatus(${ag.id}, 'cancelado')" title="Cancelar">
+                                                
+                                            </button>
+                                        ` : ''}
+                                        <button class="btn-small btn-danger" onclick="confirmarExclusaoAgendamento(${ag.id}, '${ag.cliente_nome.replace(/'/g, "\\'")}')" title="Excluir">
+                                            🗑️
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function formatarData(data) {
+            return new Date(data + 'T00:00:00').toLocaleDateString('pt-BR');
+        }
+
+        function formatarStatus(status) {
+            const statusMap = {
+                'agendado': '📅 Agendado',
+                'confirmado': '✅ Confirmado',
+                'concluido': '🎉 Concluído',
+                'cancelado': '❌ Cancelado'
+            };
+            return statusMap[status] || status;
+        }
+
+        // Criar novo agendamento
+        document.getElementById('form-agendamento').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+            
+            try {
+                const response = await fetch('/api/agendamentos', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert('Agendamento criado com sucesso!');
+                    e.target.reset();
+                    carregarAgendamentos();
+                } else {
+                    alert('Erro ao criar agendamento: ' + result.error);
+                }
+            } catch (error) {
+                console.error('Erro:', error);
+                alert('Erro ao conectar com o servidor');
+            }
+        });
+
+        // Alterar status do agendamento
+        async function alterarStatus(id, novoStatus) {
+            try {
+                console.log('Alterando status do agendamento:', id, novoStatus);
+                const response = await fetch(`/api/agendamentos/${id}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status: novoStatus })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `Erro HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                alert(`${result.message}`);
+                carregarAgendamentos();
+                
+            } catch (error) {
+                console.error('Erro:', error);
+                alert(`Erro: ${error.message}`);
+            }
+        }
+
+        // Modal de confirmação para exclusão de agendamento
+        function confirmarExclusaoAgendamento(id, clienteNome) {
+            agendamentoParaAcao = id;
+            acaoAtual = 'excluir';
+            document.getElementById('modal-title').textContent = 'Confirmar Exclusão';
+            document.getElementById('modal-message').textContent = `Tem certeza que deseja excluir o agendamento de "${clienteNome}"?`;
+            document.getElementById('modal-confirm').style.display = 'flex';
+        }
+
+        document.getElementById('confirm-action').addEventListener('click', async () => {
+            if (acaoAtual === 'excluir' && agendamentoParaAcao) {
+                await excluirAgendamento(agendamentoParaAcao);
+            }
+            fecharModal();
+        });
+
+        document.getElementById('cancel-action').addEventListener('click', fecharModal);
+
+        function fecharModal() {
+            document.getElementById('modal-confirm').style.display = 'none';
+            agendamentoParaAcao = null;
+            acaoAtual = null;
+        }
+
+        // Excluir agendamento
+        async function excluirAgendamento(id) {
+            try {
+                console.log('Excluindo agendamento ID:', id);
+                const response = await fetch(`/api/agendamentos/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `Erro HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                alert('Agendamento excluído com sucesso!');
+                carregarAgendamentos();
+                
+            } catch (error) {
+                console.error('Erro:', error);
+                alert(`Erro: ${error.message}`);
+            }
+        }
+
+        // Fechar modal ao clicar fora
+        window.addEventListener('click', (e) => {
+            const modal = document.getElementById('modal-confirm');
+            if (e.target === modal) {
+                fecharModal();
+            }
+        });
+
+        // Carregar dados quando a página abrir
+        carregarKitsParaSelect();
+        carregarAgendamentos();
+    </script>
+</body>
+</html>

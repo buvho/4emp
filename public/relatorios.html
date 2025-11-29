@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatórios - Aila Festas</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <h1>🎉 Aila Festas</h1>
+            <ul>
+                <li><a href="/">Início</a></li>
+                <li><a href="/kits">Kits</a></li>
+                <li><a href="/agendamentos">Agendamentos</a></li>
+                <li><a href="/relatorios" class="active">Relatórios</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <h2>Relatórios</h2>
+        
+        <div class="reports-grid">
+            <div class="report-card">
+                <h3>📈 Kits Mais Populares</h3>
+                <div id="kits-populares">
+                </div>
+            </div>
+            
+            <div class="report-card">
+                <h3>💰 Performance Financeira</h3>
+                <div id="dados-financeiros">
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function carregarKitsPopulares() {
+            try {
+                const response = await fetch('/api/relatorios/kits-populares');
+                const dados = await response.json();
+                exibirKitsPopulares(dados);
+            } catch (error) {
+                console.error('Erro ao carregar kits populares:', error);
+            }
+        }
+
+        function exibirKitsPopulares(dados) {
+            const container = document.getElementById('kits-populares');
+            
+            if (dados.length === 0) {
+                container.innerHTML = '<p class="no-data">Nenhum dado disponível.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kit</th>
+                            <th>Tema</th>
+                            <th>Locações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${dados.map(kit => `
+                            <tr>
+                                <td>${kit.nome}</td>
+                                <td>${kit.tema}</td>
+                                <td><strong>${kit.total_locacoes}</strong></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function carregarDadosFinanceiros() {
+            try {
+                const response = await fetch('/api/relatorios/financeiro');
+                const dados = await response.json();
+                exibirDadosFinanceiros(dados);
+            } catch (error) {
+                console.error('Erro ao carregar dados financeiros:', error);
+            }
+        }
+
+        function exibirDadosFinanceiros(dados) {
+            const container = document.getElementById('dados-financeiros');
+            
+            if (dados.length === 0) {
+                container.innerHTML = '<p class="no-data">Nenhum dado financeiro disponível.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mês</th>
+                            <th>Eventos</th>
+                            <th>Receita</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${dados.map(mes => `
+                            <tr>
+                                <td>${formatarMes(mes.mes)}</td>
+                                <td>${mes.total_eventos}</td>
+                                <td><strong>R$ ${mes.receita_total || '0.00'}</strong></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function formatarMes(mesString) {
+            const [ano, mes] = mesString.split('-');
+            const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+            return `${meses[parseInt(mes) - 1]}/${ano}`;
+        }
+
+        carregarKitsPopulares();
+        carregarDadosFinanceiros();
+    </script>
+</body>
+</html>
